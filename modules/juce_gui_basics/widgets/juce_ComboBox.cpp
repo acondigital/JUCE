@@ -466,7 +466,10 @@ bool ComboBox::keyPressed (const KeyPress& key)
         return true;
     }
 
-    if (key == KeyPress::returnKey)
+    // Acon Digital modification - Return opens the menu only when the box was focused with the Tab
+    // key. After a click it stays free for the host's transport; JUCE reports the keypad's Enter as
+    // Return on every platform.
+    if (key == KeyPress::returnKey && lastFocusChangeCause == focusChangedByTabKey)
     {
         showPopupIfNotActive();
         return true;
@@ -486,7 +489,13 @@ bool ComboBox::keyStateChanged (const bool isKeyDown)
 }
 
 //==============================================================================
-void ComboBox::focusGained (FocusChangeType)    { repaint(); }
+void ComboBox::focusGained (FocusChangeType cause)
+{
+    // Acon Digital modification - keep track of focus change cause
+    lastFocusChangeCause = cause;
+    repaint();
+}
+
 void ComboBox::focusLost (FocusChangeType)      { repaint(); }
 
 //==============================================================================

@@ -464,6 +464,9 @@ private:
     String textWhenNothingSelected, noChoicesMessage;
     EditableState labelEditableState = editableUnknown;
 
+    // Acon Digital modification - Return opens the menu only after a Tab key focus, as in Button
+    FocusChangeType lastFocusChangeCause = focusChangedDirectly;
+
     PopupMenu::Item* getItemForId (int) const noexcept;
     PopupMenu::Item* getItemForIndex (int) const noexcept;
     bool selectIfEnabled (int index);
