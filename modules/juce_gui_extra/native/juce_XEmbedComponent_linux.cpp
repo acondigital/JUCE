@@ -617,7 +617,12 @@ private:
                     if (options.getAllowForeignWidgetToResizeComponent())
                         configureNotify();
                     else
-                        MessageManager::callAsync ([this] { componentMovedOrResized (owner, true, true); });
+                        // The Pimpl lives exactly as long as its owner, which may be deleted before this runs
+                        MessageManager::callAsync ([this, safeOwner = Component::SafePointer<Component> (&owner)]
+                        {
+                            if (safeOwner != nullptr)
+                                componentMovedOrResized (owner, true, true);
+                        });
 
                     return true;
 
