@@ -38,8 +38,10 @@ namespace juce
 class DropShadower::ShadowWindow final : public Component
 {
 public:
-    ShadowWindow (Component* comp, const DropShadow& ds)
-        : target (comp), shadow (ds)
+    // Acon Digital modification - a shadow for a window drawn with rounded corners
+    ShadowWindow (Component* comp, const DropShadow& ds, float radius)
+        : target (comp), shadow (ds), cornerRadius (radius)
+    // Acon Digital modification - End of modification
     {
         if (comp == nullptr)
         {
@@ -74,8 +76,23 @@ public:
 
     void paint (Graphics& g) override
     {
+        // Acon Digital modification - a shadow for a window drawn with rounded corners
         if (Component* c = target)
-            shadow.drawForRectangle (g, getLocalArea (c, c->getLocalBounds()));
+        {
+            const auto area = getLocalArea (c, c->getLocalBounds());
+
+            if (cornerRadius > 0.0f)
+            {
+                Path path;
+                path.addRoundedRectangle (area.toFloat(), cornerRadius);
+                shadow.drawForPath (g, path);
+            }
+            else
+            {
+                shadow.drawForRectangle (g, area);
+            }
+        }
+        // Acon Digital modification - End of modification
     }
 
     float getDesktopScaleFactor() const override
@@ -89,6 +106,9 @@ public:
 private:
     WeakReference<Component> target;
     DropShadow shadow;
+    // Acon Digital modification - a shadow for a window drawn with rounded corners
+    float cornerRadius = 0.0f;
+    // Acon Digital modification - End of modification
 
     JUCE_DECLARE_NON_COPYABLE (ShadowWindow)
 };
@@ -284,7 +304,9 @@ private:
 };
 
 //==============================================================================
-DropShadower::DropShadower (const DropShadow& ds)  : shadow (ds)  {}
+// Acon Digital modification - a shadow for a window drawn with rounded corners
+DropShadower::DropShadower (const DropShadow& ds, float radius)  : shadow (ds), cornerRadius (jmax (0.0f, radius))  {}
+// Acon Digital modification - End of modification
 
 DropShadower::~DropShadower()
 {
@@ -390,11 +412,17 @@ void DropShadower::updateShadows()
         && (virtualDesktopWatcher == nullptr || ! virtualDesktopWatcher->shouldHideDropShadow()))
     {
         while (shadowWindows.size() < 4)
-            shadowWindows.add (new ShadowWindow (owner, shadow));
+            shadowWindows.add (new ShadowWindow (owner, shadow, cornerRadius)); // Acon Digital modification - the corner radius
 
         const auto shadowEdge = jmax (shadow.offset.x, shadow.offset.y) + shadow.radius;
         const auto w = owner->getWidth();
         const auto h = owner->getHeight();
+
+        // Acon Digital modification - a shadow for a window drawn with rounded corners
+        // The strips reach this far in under the window, so that the shadow also fills its transparent
+        // corners. They still tile the area without overlapping, so no part of the shadow is drawn twice.
+        const auto inset = jmin ((int) std::ceil (cornerRadius), w / 2, h / 2);
+        // Acon Digital modification - End of modification
 
         for (int i = 4; --i >= 0;)
         {
@@ -413,10 +441,12 @@ void DropShadower::updateShadows()
                 {
                     switch (i)
                     {
-                        case 0: return Rectangle { shadowEdge, h + shadowEdge + shadowEdge }.withPosition ({ -shadowEdge, -shadowEdge });
-                        case 1: return Rectangle { shadowEdge, h + shadowEdge + shadowEdge }.withPosition ({ w, -shadowEdge });
-                        case 2: return Rectangle { w, shadowEdge }.withPosition ({ 0, -shadowEdge });
-                        case 3: return Rectangle { w, shadowEdge }.withPosition ({ 0, h });
+                        // Acon Digital modification - the strips reach in by the corner radius
+                        case 0: return Rectangle { shadowEdge + inset, h + shadowEdge + shadowEdge }.withPosition ({ -shadowEdge, -shadowEdge });
+                        case 1: return Rectangle { shadowEdge + inset, h + shadowEdge + shadowEdge }.withPosition ({ w - inset, -shadowEdge });
+                        case 2: return Rectangle { w - inset - inset, shadowEdge + inset }.withPosition ({ inset, -shadowEdge });
+                        case 3: return Rectangle { w - inset - inset, shadowEdge + inset }.withPosition ({ inset, h - inset });
+                        // Acon Digital modification - End of modification
                         default: break;
                     }
 
