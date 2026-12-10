@@ -55,8 +55,15 @@ class JUCE_API  DropShadower  : private ComponentListener
 {
 public:
     //==============================================================================
-    /** Creates a DropShadower. */
-    DropShadower (const DropShadow& shadowType);
+    // Acon Digital modification - a shadow for a window drawn with rounded corners
+    /** Creates a DropShadower.
+
+        With a corner radius, the shadow is that of a rectangle with rounded corners, for a
+        semi-transparent window that draws itself rounded. It then also reaches in under the
+        window's corners, where the window is transparent.
+    */
+    DropShadower (const DropShadow& shadowType, float cornerRadius = 0.0f);
+    // Acon Digital modification - End of modification
 
     /** Destructor. */
     ~DropShadower() override;
@@ -80,6 +87,9 @@ private:
     WeakReference<Component> owner;
     OwnedArray<Component> shadowWindows;
     DropShadow shadow;
+    // Acon Digital modification - a shadow for a window drawn with rounded corners
+    float cornerRadius = 0.0f;
+    // Acon Digital modification - End of modification
     bool reentrant = false;
     WeakReference<Component> lastParentComp;
 
