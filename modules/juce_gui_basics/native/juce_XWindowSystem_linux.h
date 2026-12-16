@@ -187,6 +187,7 @@ public:
 
     void setTitle (::Window, const String&) const;
     void setIcon (::Window , const Image&) const;
+    void setAlpha (::Window, float alpha) const;
     void setVisible (::Window, bool shouldBeVisible) const;
     [[nodiscard]] std::optional<unsigned long> setBounds (::Window, Rectangle<int>, bool fullScreen) const;
     void updateConstraints (::Window) const;

@@ -1788,6 +1788,18 @@ void XWindowSystem::setTitle (::Window windowH, const String& title) const
 }
 
 
+void XWindowSystem::setAlpha (::Window windowH, float alpha) const
+{
+    jassert (windowH != 0);
+
+    // Only has an effect if there's a compositor
+    const auto opacity = (unsigned long) (jlimit (0.0, 1.0, (double) alpha) * 0xffffffff);
+
+    XWindowSystemUtilities::ScopedXLock xLock;
+    xchangeProperty (windowH, XWindowSystemUtilities::Atoms::getCreating (display, "_NET_WM_WINDOW_OPACITY"),
+                     XA_CARDINAL, 32, &opacity, 1);
+}
+
 void XWindowSystem::setIcon (::Window windowH, const Image& newIcon) const
 {
     jassert (windowH != 0);
