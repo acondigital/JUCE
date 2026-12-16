@@ -86,6 +86,12 @@ public:
     */
     virtual void aboutToScanVSTShellPlugin (const PluginDescription&);
 
+    /** Called each time a plug-in is about to be instantiated, once its library has been loaded.
+        The library is freed along with the last instance using it, so this lets a scanner keep it
+        loaded for a plug-in that still has work in flight by then.
+    */
+    std::function<void()> onLibraryLoaded;
+
 private:
     //==============================================================================
     void createPluginInstance (const PluginDescription&, double initialSampleRate,

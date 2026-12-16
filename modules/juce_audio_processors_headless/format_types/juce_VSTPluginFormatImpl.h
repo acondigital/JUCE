@@ -2795,6 +2795,9 @@ static void createVstPluginInstance (VSTPluginFormatHeadless& format,
 
         if (auto module = ModuleHandle::findOrCreateModule (file))
         {
+            if (format.onLibraryLoaded != nullptr)
+                format.onLibraryLoaded();
+
             shellUIDToCreate = desc.uniqueId != 0 ? desc.uniqueId : desc.deprecatedUid;
 
             result = VSTPluginInstanceHeadless::create<TypeToCreate> (module, sampleRate, blockSize);
