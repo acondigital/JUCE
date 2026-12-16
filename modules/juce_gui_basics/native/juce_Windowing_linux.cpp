@@ -65,6 +65,9 @@ public:
 
         setTitle (component.getName());
 
+        if (component.getAlpha() < 1.0f)
+            setAlpha (component.getAlpha());
+
         if (auto* xSettings = instance->getXSettings())
             xSettings->addListener (this);
 
@@ -386,7 +389,11 @@ public:
         return scaleFactorOverride;
     }
 
-    void setAlpha (float) override                                  {}
+    void setAlpha (float newAlpha) override
+    {
+        XWindowSystem::getInstance()->setAlpha (windowH, newAlpha);
+    }
+
     bool setAlwaysOnTop (bool) override                             { return false; }
     void textInputRequired (Point<int>, TextInputTarget&) override  {}
 
