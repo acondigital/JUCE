@@ -227,6 +227,12 @@ public:
     Point<float> getCurrentMousePosition() const;
     void setMousePosition (Point<float> pos) const;
 
+    /*  Keeps the pointer inside a window during a mouse drag, until either releasePointerConfinement()
+        is called or the last mouse button is released.
+    */
+    bool confinePointerToWindow (::Window) const;
+    void releasePointerConfinement() const;
+
     Cursor createCustomMouseCursorInfo (const Image&, Point<int> hotspot) const;
     void deleteMouseCursor (Cursor cursorHandle) const;
     Cursor createStandardMouseCursor (MouseCursor::StandardCursorType) const;
@@ -360,6 +366,9 @@ private:
     String localClipboardContent;
 
     Point<int> parentScreenPosition;
+
+    mutable ::Window pointerGrabWindow = 0;
+    mutable unsigned long lastMouseWarpSerial = 0;
 
     //==============================================================================
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (XWindowSystem)
