@@ -102,7 +102,16 @@ public:
 
     void setScreenPosition (Point<float> p)
     {
+       #if JUCE_LINUX || JUCE_BSD
+        // Xwayland only lets us move the pointer while the cursor is hidden
+        hideCursor();
+       #endif
+
         MouseInputSource::setRawMousePosition (SH::scaledScreenPosToUnscaled (p));
+
+       #if JUCE_LINUX || JUCE_BSD
+        revealCursor (true);
+       #endif
     }
 
     //==============================================================================
@@ -477,11 +486,72 @@ public:
             unboundedMouseOffset = {};
 
             revealCursor (true);
+
+           #if JUCE_LINUX || JUCE_BSD
+            updatePointerConfinement();
+           #endif
         }
     }
 
+   #if JUCE_LINUX || JUCE_BSD
+    // Xwayland can't move the pointer once it has left the window, so it's kept inside while it's hidden.
+    void updatePointerConfinement()
+    {
+        if (isPointerConfined)
+        {
+            XWindowSystem::getInstance()->releasePointerConfinement();
+            isPointerConfined = false;
+        }
+
+        if (isUnboundedMouseModeOn
+             && ! isCursorVisibleUntilOffscreen
+             && inputType == MouseInputSource::InputSourceType::mouse)
+        {
+            if (auto* peer = getPeer())
+                isPointerConfined = XWindowSystem::getInstance()->confinePointerToWindow ((::Window) peer->getNativeHandle());
+        }
+    }
+
+    void handleConfinedDrag (Component& current)
+    {
+        const auto oldPosition = lastPointerState.position;
+        const auto* display = Desktop::getInstance().getDisplays()
+                                                    .getDisplayForPoint (SH::unscaledScreenPosToScaled (oldPosition));
+
+        if (display == nullptr)
+            return;
+
+        const auto area = SH::scaledScreenPosToUnscaled (current.getTopLevelComponent()->getScreenBounds()
+                                                                                       .toFloat()
+                                                                                       .getIntersection (display->logicalBounds));
+
+        // Don't turn a click into a drag by moving the pointer. After that, stay well away from the edges,
+        // because the part of a fast movement that goes beyond them is lost.
+        const auto allowedArea = movedSignificantly ? area.reduced (area.getWidth() / 4.0f, area.getHeight() / 4.0f)
+                                                    : area.reduced (2.0f);
+
+        if (allowedArea.contains (oldPosition))
+            return;
+
+        MouseInputSource::setRawMousePosition (area.getCentre());
+
+        // (the pointer may end up elsewhere, for example if a host shows only a part of the window)
+        const auto newPosition = MouseInputSource::getCurrentRawMousePosition();
+        unboundedMouseOffset += oldPosition - newPosition;
+        lastPointerState = lastPointerState.withPosition (newPosition);
+    }
+   #endif
+
     void handleUnboundedDrag (Component& current)
     {
+       #if JUCE_LINUX || JUCE_BSD
+        if (isPointerConfined)
+        {
+            handleConfinedDrag (current);
+            return;
+        }
+       #endif
+
         auto componentScreenBounds = SH::scaledScreenPosToUnscaled (current.getParentMonitorArea()
                                                                            .reduced (2, 2)
                                                                            .toFloat());
@@ -540,6 +610,10 @@ public:
     ModifierKeys buttonState;
 
     bool isUnboundedMouseModeOn = false, isCursorVisibleUntilOffscreen = false;
+
+   #if JUCE_LINUX || JUCE_BSD
+    bool isPointerConfined = false;
+   #endif
 
 private:
     WeakReference<Component> componentUnderMouse, lastNonInertialWheelTarget;

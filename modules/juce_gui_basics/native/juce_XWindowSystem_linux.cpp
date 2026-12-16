@@ -1735,6 +1735,10 @@ void XWindowSystem::destroyWindow (::Window windowH)
     juce_handleXEmbedEvent (peer, nullptr);
    #endif
 
+    // (the server ends the grab itself when the window goes away)
+    if (pointerGrabWindow == windowH)
+        pointerGrabWindow = 0;
+
     deleteIconPixmaps (windowH);
     dragAndDropStateMap.erase (peer);
 
@@ -2434,8 +2438,51 @@ void XWindowSystem::setMousePosition (Point<float> pos) const
     auto root = X11Symbols::getInstance()->xRootWindow (display,
                                                         X11Symbols::getInstance()->xDefaultScreen (display));
 
+    lastMouseWarpSerial = X11Symbols::getInstance()->xNextRequest (display);
     X11Symbols::getInstance()->xWarpPointer (display, None, root, 0, 0, 0, 0,
                                              roundToInt (pos.getX()), roundToInt (pos.getY()));
+}
+
+static bool grabPointer (::Display* display, ::Window windowH, ::Window windowToConfineTo)
+{
+    constexpr auto eventMask = (unsigned int) (ButtonPressMask | ButtonReleaseMask | PointerMotionMask
+                                                 | EnterWindowMask | LeaveWindowMask);
+
+    return X11Symbols::getInstance()->xGrabPointer (display, windowH, False, eventMask,
+                                                    GrabModeAsync, GrabModeAsync,
+                                                    windowToConfineTo, None, CurrentTime) == GrabSuccess;
+}
+
+bool XWindowSystem::confinePointerToWindow (::Window windowH) const
+{
+    jassert (windowH != 0);
+
+    XWindowSystemUtilities::ScopedXLock xLock;
+
+    if (! grabPointer (display, windowH, windowH))
+        return false;
+
+    pointerGrabWindow = windowH;
+    return true;
+}
+
+void XWindowSystem::releasePointerConfinement() const
+{
+    if (pointerGrabWindow == 0)
+        return;
+
+    XWindowSystemUtilities::ScopedXLock xLock;
+
+    // While a button is down, the drag still needs the events from outside the window
+    if (ModifierKeys::getCurrentModifiers().isAnyMouseButtonDown())
+    {
+        grabPointer (display, pointerGrabWindow, None);
+        return;
+    }
+
+    X11Symbols::getInstance()->xUngrabPointer (display, CurrentTime);
+    X11Symbols::getInstance()->xFlush (display);
+    pointerGrabWindow = 0;
 }
 
 Cursor XWindowSystem::createCustomMouseCursorInfo (const Image& image, Point<int> hotspot) const
@@ -3787,6 +3834,11 @@ void XWindowSystem::handleButtonReleaseEvent (LinuxComponentPeer* peer, const XB
         }
     }
 
+    // Unlike the grab that a mouse-down starts, an explicit one doesn't end with the mouse-up. This must
+    // come before the callbacks, as they may run a modal loop.
+    if (! ModifierKeys::getCurrentModifiers().isAnyMouseButtonDown())
+        releasePointerConfinement();
+
     auto& dragState = dragAndDropStateMap[peer];
 
     if (dragState.isDragging())
@@ -3800,6 +3852,10 @@ void XWindowSystem::handleMotionNotifyEvent (LinuxComponentPeer* peer, const XPo
 {
     updateKeyModifiers ((int) movedEvent.state);
     Keys::refreshStaleMouseKeys();
+
+    // This position is from before setMousePosition() moved the pointer, so it would cause a jump
+    if (pointerGrabWindow != 0 && movedEvent.serial < lastMouseWarpSerial)
+        return;
 
     auto& dragState = dragAndDropStateMap[peer];
 
