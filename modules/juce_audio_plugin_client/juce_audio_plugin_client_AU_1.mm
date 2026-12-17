@@ -694,7 +694,9 @@ public:
                         {
                             if (auto* param = getParameterForAUParameterID (pv->inParamID))
                             {
-                                const float value = (float) *(pv->inValue);
+                                // A null inValue asks for the text of the parameter's current value
+                                const float value = pv->inValue != nullptr ? (float) *(pv->inValue)
+                                                                           : param->getValue() * getMaximumParameterValue (param);
                                 String text;
 
                                 if (LegacyAudioParameter::isLegacy (param))
