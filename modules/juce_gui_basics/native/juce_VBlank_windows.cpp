@@ -54,6 +54,10 @@ public:
 
     ~VBlankThread() override
     {
+        // Acon Digital modification - see handleAsyncUpdate()
+        *alive = false;
+        // Acon Digital modification - End of modification
+
         cancelPendingUpdate();
 
         state |= flagExit;
@@ -167,9 +171,18 @@ private:
         // window while painting), which would otherwise invalidate the iteration.
         const auto listenersToCall = listeners;
 
+        // A callback that closes the last window on this thread's monitor has the dispatcher delete
+        // this thread, after which the listener list read below is freed memory (NATIVE-NE).
+        const auto stillAlive = alive;
+
         for (auto& listener : listenersToCall)
+        {
+            if (! *stillAlive)
+                return;
+
             if (hasListener (listener.get()))
                 listener.get().onVBlank (timestampSec);
+        }
         // Acon Digital modification - End of modification
     }
 
@@ -188,6 +201,11 @@ private:
 
     std::atomic<double> lastVBlankEvent{};
     std::atomic<int> state{};
+
+    // Acon Digital modification - cleared by the destructor; shared so that handleAsyncUpdate() can
+    // still read it after a callback has deleted this thread
+    std::shared_ptr<bool> alive = std::make_shared<bool> (true);
+    // Acon Digital modification - End of modification
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (VBlankThread)
     JUCE_DECLARE_NON_MOVEABLE (VBlankThread)
